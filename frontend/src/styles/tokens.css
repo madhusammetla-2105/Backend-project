@@ -1,0 +1,93 @@
+/* Design tokens — Pharmacy & Lab Kit Batch Expiry Tracker
+ * Palette: Navy #0F1A33, primary blue #2563EB
+ * Surfaces: white / #F8FAFC / #F1F5F9
+ * Text: #0F1A33 on white, #FFFFFF on navy
+ * Contrast target ≥ 4.5:1
+ */
+:root {
+  /* Palette */
+  --color-navy: #0F1A33;
+  --color-blue: #2563EB;
+  --color-blue-tint-light: #EFF6FF;
+  --color-blue-tint-mid: #DBEAFE;
+
+  /* Surfaces */
+  --surface-base: #FFFFFF;
+  --surface-muted: #F8FAFC;
+  --surface-soft: #F1F5F9;
+
+  /* Text */
+  --text-primary: #0F1A33;
+  --text-secondary: #475569;
+  --text-muted: #94A3B8;
+  --text-inverse: #FFFFFF;
+
+  /* Borders */
+  --border-light: #E2E8F0;
+  --border-medium: #CBD5E1;
+
+  /* Sidebar */
+  --sidebar-width: 260px;
+  --sidebar-collapsed-width: 64px;
+  --sidebar-zindex: 50;
+  --backdrop-zindex: 45;
+
+  /* Transitions */
+  --transition-drawer: 0.3s ease;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --surface-base: #0F1A33;
+    --surface-muted: #1E293B;
+    --surface-soft: #334155;
+    --text-primary: #F8FAFC;
+    --text-secondary: #CBD5E1;
+    --text-muted: #94A3B8;
+    --border-light: #334155;
+    --border-medium: #475569;
+  }
+}
+
+[data-theme="light"] {
+  --surface-base: #FFFFFF;
+  --surface-muted: #F8FAFC;
+  --surface-soft: #F1F5F9;
+  --text-primary: #0F1A33;
+  --text-secondary: #475569;
+  --text-muted: #94A3B8;
+  --border-light: #E2E8F0;
+  --border-medium: #CBD5E1;
+}
+
+[data-theme="dark"] {
+  --surface-base: #0F1A33;
+  --surface-muted: #1E293B;
+  --surface-soft: #334155;
+  --text-primary: #F8FAFC;
+  --text-secondary: #CBD5E1;
+  --text-muted: #94A3B8;
+  --border-light: #334155;
+  --border-medium: #475569;
+}
+
+/* Utility: visually hidden but accessible */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+/* Utility: overflow-safe label with tooltip fallback */
+.label-overflow {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}

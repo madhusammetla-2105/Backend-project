@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Environment variables (secrets - never commit)
+.env
+.env.local
+.env.*.local
+
+# Build outputs
+dist/
+build/
+*.log
+logs/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE / editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Tool / agent runtime directories (not project source)
+.claude/
+.claude-flow/
+.codex/
+.playwright-cli/
+.swarm/
+.agents/
+
+# Backend-specific ignores
+backend/.env
+backend/logs/
+backend/referances/
