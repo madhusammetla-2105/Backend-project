@@ -258,8 +258,6 @@ backend project/
 │   ├── .mcp.json                  # Backend MCP config
 │   │
 │   └── src/
-│       ├── app.js                 # Express app: middleware, route mounting, 404 + error handlers
-│       │
 │       ├── config/
 │       │   └── db.js              # mongoose.connect(MONGODB_URI), dbName: 'pharmacy'
 │       │
