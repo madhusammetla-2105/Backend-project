@@ -5,6 +5,7 @@ import batchRoutes from './routes/batchRoutes.js';
 import userRoutes from './routes/userRoutes.js';
 import auditRoutes from './routes/auditRoutes.js';
 import importRoutes from './routes/importRoutes.js';
+import productRoutes from './routes/productRoutes.js';
 import errorHandler from './middleware/errorHandler.js';
 
 const app = express();
@@ -23,6 +24,7 @@ app.use('/api/batches', batchRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/batches/audit', auditRoutes);
 app.use('/api/import', importRoutes);
+app.use('/api/products', productRoutes);
 
 // 404 handler
 app.use((_req, res) => {
