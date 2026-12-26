@@ -8,7 +8,7 @@ const initialState = {
   error: null,
 };
 
-const authReducer = (state, action) => {
+function authReducer(state, action) {
   switch (action.type) {
     case 'REQUEST':
       return { ...state, loading: true, error: null };
@@ -17,35 +17,30 @@ const authReducer = (state, action) => {
       localStorage.setItem('user', JSON.stringify(action.payload.user));
       return { ...state, token: action.payload.token, user: action.payload.user, loading: false, error: null };
     case 'FAILURE':
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
-      return { ...state, token: '', user: null, loading: false, error: action.payload };
     case 'LOGOUT':
       localStorage.removeItem('token');
       localStorage.removeItem('user');
-      return { ...state, token: '', user: null, loading: false, error: null };
+      return { ...state, token: '', user: null, loading: false, error: action.type === 'FAILURE' ? action.payload : null };
     default:
       return state;
   }
-};
+}
 
 const AuthContext = createContext(null);
 
-export const AuthProvider = ({ children }) => {
+export function AuthProvider({ children }) {
   const [state, dispatch] = useReducer(authReducer, initialState);
 
   useEffect(() => {
-    if (!state.token && state.user) {
-      dispatch({ type: 'LOGOUT' });
-    }
+    if (!state.token && state.user) dispatch({ type: 'LOGOUT' });
   }, []);
 
-  const login = async (email, password) => {
+  async function authenticate(endpoint, payload) {
     dispatch({ type: 'REQUEST' });
     try {
-      const data = await apiRequest('/api/auth/login', {
+      const data = await apiRequest(endpoint, {
         method: 'POST',
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify(payload),
       });
       dispatch({ type: 'SUCCESS', payload: data });
       return data;
@@ -53,23 +48,10 @@ export const AuthProvider = ({ children }) => {
       dispatch({ type: 'FAILURE', payload: err.message });
       throw err;
     }
-  };
+  }
 
-  const register = async (userData) => {
-    dispatch({ type: 'REQUEST' });
-    try {
-      const data = await apiRequest('/api/auth/register', {
-        method: 'POST',
-        body: JSON.stringify(userData),
-      });
-      dispatch({ type: 'SUCCESS', payload: data });
-      return data;
-    } catch (err) {
-      dispatch({ type: 'FAILURE', payload: err.message });
-      throw err;
-    }
-  };
-
+  const login = (email, password) => authenticate('/api/auth/login', { email, password });
+  const register = (userData) => authenticate('/api/auth/register', userData);
   const logout = () => dispatch({ type: 'LOGOUT' });
 
   return (
@@ -77,10 +59,10 @@ export const AuthProvider = ({ children }) => {
       {children}
     </AuthContext.Provider>
   );
-};
+}
 
-export const useAuth = () => {
+export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error('useAuth must be used within AuthProvider');
   return ctx;
-};
+}

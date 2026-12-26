@@ -23,7 +23,7 @@ export default function App() {
                 <Route path="/import" element={<ImportBatches />} />
                 <Route path="/receive" element={<Navigate to="/import" replace />} />
               </Route>
-              <Route element={<PrivateRoute allowedRoles={['pharmacist', 'admin']} />}>
+              <Route element={<PrivateRoute allowedRoles={['pharmacist']} />}>
                 <Route path="/dispense" element={<Dispense />} />
                 <Route path="/audit" element={<Audit />} />
               </Route>

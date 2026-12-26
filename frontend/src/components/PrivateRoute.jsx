@@ -2,9 +2,9 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 /**
- * PrivateRoute: renders child routes when authenticated, otherwise redirects to /login.
+ * Guards routes by authentication and optional allowedRoles list.
  */
-export const PrivateRoute = ({ children, allowedRoles = [] }) => {
+export function PrivateRoute({ allowedRoles = [] }) {
   const { user, token } = useAuth();
   const location = useLocation();
 
@@ -16,4 +16,4 @@ export const PrivateRoute = ({ children, allowedRoles = [] }) => {
   }
 
   return <Outlet />;
-};
+}

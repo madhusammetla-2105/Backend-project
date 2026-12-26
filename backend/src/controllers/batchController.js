@@ -37,6 +37,9 @@ export async function getBatches(req, res, next) {
       };
     }
 
+    const ALLOWED_SORT_FIELDS = ['expiryDate', 'itemName', 'batchNumber', 'status', 'createdAt', 'updatedAt'];
+    const safeSortBy = ALLOWED_SORT_FIELDS.includes(sortBy) ? sortBy : 'expiryDate';
+
     const pageNum = Number(page);
     const limitNum = Number(limit);
     const sortOrder = order === 'desc' ? -1 : 1;
@@ -44,7 +47,7 @@ export async function getBatches(req, res, next) {
     const [items, total] = await Promise.all([
       BatchItem.find(filter)
         .populate('addedBy', 'name email role')
-        .sort({ [sortBy]: sortOrder })
+        .sort({ [safeSortBy]: sortOrder })
         .skip((pageNum - 1) * limitNum)
         .limit(limitNum),
       BatchItem.countDocuments(filter),
@@ -68,6 +71,7 @@ export async function createBatch(req, res, next) {
 
     const existingEarlier = await BatchItem.findOne({
       itemName,
+      addedBy: req.user.userId,
       status: 'active',
       expiryDate: { $lt: new Date(expiryDate) },
     });
@@ -116,7 +120,9 @@ export async function dispenseBatch(req, res, next) {
     }
 
     // Accept either a MongoDB _id or a human-readable batchNumber.
-    const query = mongoose.Types.ObjectId.isValid(id) ? { _id: id } : { batchNumber: id };
+    const query = mongoose.Types.ObjectId.isValid(id)
+      ? { _id: id, addedBy: req.user.userId }
+      : { batchNumber: id, addedBy: req.user.userId };
     const batch = await BatchItem.findOne(query);
     if (!batch) {
       return res.status(404).json({ message: 'Batch not found' });
@@ -162,7 +168,7 @@ export async function dispenseBatch(req, res, next) {
 
 async function updateBatchStatus(req, res, next, status, action, message) {
   try {
-    const batch = await BatchItem.findById(req.params.id);
+    const batch = await BatchItem.findOne({ _id: req.params.id, addedBy: req.user.userId });
     if (!batch) {
       return res.status(404).json({ message: 'Batch not found' });
     }
@@ -196,7 +202,7 @@ export function returnBatch(req, res, next) {
  */
 export async function deleteBatch(req, res, next) {
   try {
-    const batch = await BatchItem.findByIdAndDelete(req.params.id);
+    const batch = await BatchItem.findOneAndDelete({ _id: req.params.id, addedBy: req.user.userId });
     if (!batch) {
       return res.status(404).json({ message: 'Batch not found' });
     }

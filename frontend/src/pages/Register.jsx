@@ -2,14 +2,16 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
-export const Register = () => {
+export function Register() {
   const { register } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState({ name: '', email: '', password: '', role: 'clerk' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e) => {
+  const updateField = (field) => (e) => setForm((prev) => ({ ...prev, [field]: e.target.value }));
+
+  async function handleSubmit(e) {
     e.preventDefault();
     setLoading(true);
     setError('');
@@ -21,7 +23,7 @@ export const Register = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
@@ -43,7 +45,7 @@ export const Register = () => {
               required
               className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
               value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              onChange={updateField('name')}
             />
           </div>
           <div>
@@ -53,7 +55,7 @@ export const Register = () => {
               required
               className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
               value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              onChange={updateField('email')}
             />
           </div>
           <div>
@@ -64,7 +66,7 @@ export const Register = () => {
               minLength={6}
               className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
               value={form.password}
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              onChange={updateField('password')}
             />
           </div>
           <div>
@@ -73,7 +75,7 @@ export const Register = () => {
               required
               className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
               value={form.role}
-              onChange={(e) => setForm({ ...form, role: e.target.value })}
+              onChange={updateField('role')}
             >
               <option value="clerk">Clerk</option>
               <option value="pharmacist">Pharmacist</option>
@@ -98,4 +100,4 @@ export const Register = () => {
       </div>
     </div>
   );
-};
+}

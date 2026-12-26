@@ -1,118 +1,110 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import { apiRequest, API_BASE } from '../api/index';
+import { apiRequest } from '../api/index';
+
+const EMPTY_FORM = {
+  itemName: '',
+  category: 'medicine',
+  batchNumber: '',
+  supplier: '',
+  shelfLocation: '',
+  quantity: '',
+  expiryDate: '',
+};
 
 /**
- * Stock page: Import Excel (top) + Receive Batch (bottom) on one page.
- * Import Excel uploads .xlsx/.xls, preview validates rows (no DB write), then confirm imports.
- * Receive Batch manually creates a single batch record.
+ * Stock page: bulk Excel import (top) and manual batch receipt (bottom).
  */
-export const ImportBatches = () => {
-  const { user } = useAuth();
+export function ImportBatches() {
   const navigate = useNavigate();
 
-  // ==================== Import Excel state ====================
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
   const [confirming, setConfirming] = useState(false);
   const [done, setDone] = useState(false);
   const [importError, setImportError] = useState('');
 
-  const accepted = '.xlsx,.xls';
-
-  const handleFileChange = (e) => {
-    setImportError('');
-    setPreview(null);
-    setDone(false);
-    const f = e.target.files[0];
-    if (!f) return;
-    if (!f.name.toLowerCase().endsWith('.xlsx') && !f.name.toLowerCase().endsWith('.xls')) {
-      setImportError('Only Excel files (.xlsx, .xls) are accepted. Please re-upload a valid Excel file.');
-      setFile(null);
-      e.target.value = '';
-      return;
-    }
-    setFile(f);
-    uploadFile(f);
-  };
-
-  const uploadFile = async (f) => {
-    try {
-      const formData = new FormData();
-      formData.append('file', f);
-      const res = await fetch(`${API_BASE}/api/import/preview`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
-        body: formData,
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || 'Preview failed');
-      setPreview(data);
-    } catch (err) {
-      setImportError(err.message || 'Failed to preview file. Please re-upload a valid Excel file.');
-    }
-  };
-
-  const handleConfirm = async () => {
-    if (!preview || !preview.validRows.length) return;
-    setImportError(''); setConfirming(true);
-    try {
-      const data = await apiRequest('/api/import/confirm', {
-        method: 'POST',
-        body: JSON.stringify({ rows: preview.validRows }),
-      });
-      setDone(true);
-      setConfirming(false);
-      setTimeout(() => navigate('/dashboard', { replace: true }), 1500);
-      return data;
-    } catch (err) {
-      setConfirming(false);
-      setImportError(err.message || 'Import failed. Please try again.');
-    }
-  };
-
-  const Reupload = () => (
-    <button
-      onClick={() => { setFile(null); setPreview(null); setImportError(''); document.getElementById('import-file-input').value = ''; }}
-      className="px-4 py-2 rounded-md border border-indigo-200 text-indigo-700 font-medium hover:bg-indigo-50"
-    >
-      Re-upload file
-    </button>
-  );
-
-  // ==================== Receive Batch state ====================
-  const [form, setForm] = useState({
-    itemName: '', category: 'medicine', batchNumber: '', supplier: '',
-    shelfLocation: '', quantity: '', expiryDate: '',
-  });
+  const [form, setForm] = useState(EMPTY_FORM);
   const [receiveError, setReceiveError] = useState('');
   const [receiveSuccess, setReceiveSuccess] = useState('');
   const [receiveLoading, setReceiveLoading] = useState(false);
   const [warning, setWarning] = useState(null);
 
-  const handleReceiveSubmit = async (e) => {
+  const updateField = (field) => (e) => setForm((prev) => ({ ...prev, [field]: e.target.value }));
+
+  async function handleFileChange(e) {
+    setImportError('');
+    setPreview(null);
+    setDone(false);
+
+    const selected = e.target.files[0];
+    if (!selected) return;
+
+    const lower = selected.name.toLowerCase();
+    if (!lower.endsWith('.xlsx') && !lower.endsWith('.xls')) {
+      setImportError('Only Excel files (.xlsx, .xls) are accepted. Please re-upload a valid Excel file.');
+      setFile(null);
+      e.target.value = '';
+      return;
+    }
+
+    setFile(selected);
+    try {
+      const formData = new FormData();
+      formData.append('file', selected);
+      const data = await apiRequest('/api/import/preview', { method: 'POST', body: formData });
+      setPreview(data);
+    } catch (err) {
+      setImportError(err.message || 'Failed to preview file. Please re-upload a valid Excel file.');
+    }
+  }
+
+  async function handleConfirm() {
+    if (!preview?.validRows?.length) return;
+    setImportError('');
+    setConfirming(true);
+    try {
+      await apiRequest('/api/import/confirm', {
+        method: 'POST',
+        body: JSON.stringify({ rows: preview.validRows }),
+      });
+      setDone(true);
+      setTimeout(() => navigate('/dashboard', { replace: true }), 1500);
+    } catch (err) {
+      setImportError(err.message || 'Import failed. Please try again.');
+    } finally {
+      setConfirming(false);
+    }
+  }
+
+  function resetUpload() {
+    setFile(null);
+    setPreview(null);
+    setImportError('');
+    const input = document.getElementById('import-file-input');
+    if (input) input.value = '';
+  }
+
+  async function handleReceiveSubmit(e) {
     e.preventDefault();
-    setReceiveError(''); setReceiveSuccess(''); setWarning(null);
+    setReceiveError('');
+    setReceiveSuccess('');
+    setWarning(null);
     setReceiveLoading(true);
     try {
       const data = await apiRequest('/api/batches', {
         method: 'POST',
-        body: JSON.stringify({
-          ...form,
-          quantity: Number(form.quantity),
-          expiryDate: form.expiryDate,
-        }),
+        body: JSON.stringify({ ...form, quantity: Number(form.quantity) }),
       });
       setReceiveSuccess(data.message || 'Batch received');
       if (data.outOfOrderWarning) setWarning(data.warning);
-      setForm({ itemName: '', category: 'medicine', batchNumber: '', supplier: '', shelfLocation: '', quantity: '', expiryDate: '' });
+      setForm(EMPTY_FORM);
     } catch (err) {
       setReceiveError(err.message || 'Failed to receive batch');
     } finally {
       setReceiveLoading(false);
     }
-  };
+  }
 
   return (
     <div className="min-h-screen bg-gray-50 p-4 md:p-6">
@@ -124,10 +116,8 @@ export const ImportBatches = () => {
         <Link to="/dashboard" className="text-sm text-indigo-600 hover:text-indigo-800 font-medium">← Back to Dashboard</Link>
       </nav>
 
-      {/* Import Excel section */}
       <section className="mb-8">
         <h2 className="text-sm font-semibold text-gray-600 uppercase mb-3">Import Excel</h2>
-
         {importError && <div className="mb-3 p-3 rounded bg-red-50 text-red-700 text-sm border border-red-100">{importError}</div>}
 
         {!preview && (
@@ -136,7 +126,7 @@ export const ImportBatches = () => {
             <input
               id="import-file-input"
               type="file"
-              accept={accepted}
+              accept=".xlsx,.xls"
               onChange={handleFileChange}
               className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
             />
@@ -149,10 +139,17 @@ export const ImportBatches = () => {
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-wider">Preview</h3>
-                <p className="text-xs text-gray-500">{preview.file ? preview.file.name : 'file'} • {preview.total} row(s) found • {preview.valid} valid • {preview.invalid} invalid</p>
+                <p className="text-xs text-gray-500">
+                  {file?.name || preview.sheet || 'file'} • {preview.total} row(s) found • {preview.valid} valid • {preview.invalid} invalid
+                </p>
               </div>
               <div className="flex gap-2">
-                <Reupload />
+                <button
+                  onClick={resetUpload}
+                  className="px-4 py-2 rounded-md border border-indigo-200 text-indigo-700 font-medium hover:bg-indigo-50"
+                >
+                  Re-upload file
+                </button>
                 <button
                   disabled={!preview.valid || confirming}
                   onClick={handleConfirm}
@@ -163,7 +160,7 @@ export const ImportBatches = () => {
               </div>
             </div>
 
-            {preview.valid.length && (
+            {preview.validRows?.length > 0 && (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm border-collapse">
                   <thead className="bg-gray-50">
@@ -176,8 +173,8 @@ export const ImportBatches = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
-                    {preview.validRows.map((row, i) => (
-                      <tr key={i} className="hover:bg-gray-50">
+                    {preview.validRows.map((row, idx) => (
+                      <tr key={idx} className="hover:bg-gray-50">
                         <td className="px-3 py-2 text-gray-900">{row.itemName}</td>
                         <td className="px-3 py-2 text-gray-700 font-mono">{row.batchNumber}</td>
                         <td className="px-3 py-2 text-gray-700">{row.expiryDate}</td>
@@ -190,7 +187,7 @@ export const ImportBatches = () => {
               </div>
             )}
 
-            {preview.invalid.length && (
+            {preview.invalidRows?.length > 0 && (
               <details className="border border-amber-100 rounded bg-amber-50">
                 <summary className="px-3 py-2 text-xs font-semibold text-amber-800 list-none cursor-pointer flex justify-between">
                   {preview.invalid} invalid row(s) skipped
@@ -216,36 +213,35 @@ export const ImportBatches = () => {
         )}
       </section>
 
-      {/* Receive Batch section */}
       <section>
         <h2 className="text-sm font-semibold text-gray-600 uppercase mb-3">Receive Batch</h2>
         <p className="text-gray-600 text-sm mb-4">Add new medicine / lab-kit stock manually.</p>
 
         {receiveError && <div className="mb-3 p-3 rounded bg-red-50 text-red-700 text-sm border border-red-100">{receiveError}</div>}
         {receiveSuccess && <div className="mb-3 p-3 rounded bg-green-50 text-green-700 text-sm border border-green-100">{receiveSuccess}</div>}
-        {warning && (
-          <div className="mb-3 p-3 rounded bg-amber-50 text-amber-700 text-sm border border-amber-100">
-            ⚠️ {warning}
-          </div>
-        )}
+        {warning && <div className="mb-3 p-3 rounded bg-amber-50 text-amber-700 text-sm border border-amber-100">⚠️ {warning}</div>}
 
         <div className="max-w-2xl bg-white p-6 rounded-xl shadow border border-gray-200">
           <form onSubmit={handleReceiveSubmit} className="space-y-4 grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="md:col-span-2">
               <label className="block text-sm font-medium text-gray-700">Item name</label>
               <input
-                type="text" required
+                type="text"
+                required
                 className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:ring-indigo-500 focus:border-indigo-500"
-                value={form.itemName} onChange={(e) => setForm({ ...form, itemName: e.target.value })}
+                value={form.itemName}
+                onChange={updateField('itemName')}
                 placeholder="e.g. Paracetamol 500mg"
               />
             </div>
             <div className="md:col-span-2">
               <label className="block text-sm font-medium text-gray-700">Batch number</label>
               <input
-                type="text" required
+                type="text"
+                required
                 className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:ring-indigo-500 focus:border-indigo-500"
-                value={form.batchNumber} onChange={(e) => setForm({ ...form, batchNumber: e.target.value })}
+                value={form.batchNumber}
+                onChange={updateField('batchNumber')}
                 placeholder="e.g. PAR-2025-001"
               />
             </div>
@@ -253,7 +249,8 @@ export const ImportBatches = () => {
               <label className="block text-sm font-medium text-gray-700">Category</label>
               <select
                 className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:ring-indigo-500 focus:border-indigo-500"
-                value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}
+                value={form.category}
+                onChange={updateField('category')}
               >
                 <option value="medicine">Medicine</option>
                 <option value="lab_kit">Lab Kit</option>
@@ -265,7 +262,8 @@ export const ImportBatches = () => {
               <input
                 type="text"
                 className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:ring-indigo-500 focus:border-indigo-500"
-                value={form.supplier} onChange={(e) => setForm({ ...form, supplier: e.target.value })}
+                value={form.supplier}
+                onChange={updateField('supplier')}
                 placeholder="Supplier name"
               />
             </div>
@@ -274,24 +272,30 @@ export const ImportBatches = () => {
               <input
                 type="text"
                 className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:ring-indigo-500 focus:border-indigo-500"
-                value={form.shelfLocation} onChange={(e) => setForm({ ...form, shelfLocation: e.target.value })}
+                value={form.shelfLocation}
+                onChange={updateField('shelfLocation')}
                 placeholder="e.g. A-1-01"
               />
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700">Quantity</label>
               <input
-                type="number" min="0" required
+                type="number"
+                min="0"
+                required
                 className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:ring-indigo-500 focus:border-indigo-500"
-                value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })}
+                value={form.quantity}
+                onChange={updateField('quantity')}
               />
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700">Expiry date</label>
               <input
-                type="date" required
+                type="date"
+                required
                 className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:ring-indigo-500 focus:border-indigo-500"
-                value={form.expiryDate} onChange={(e) => setForm({ ...form, expiryDate: e.target.value })}
+                value={form.expiryDate}
+                onChange={updateField('expiryDate')}
               />
             </div>
             <div className="md:col-span-2 flex gap-3">
@@ -304,7 +308,7 @@ export const ImportBatches = () => {
               </button>
               <button
                 type="button"
-                onClick={() => setForm({ itemName: '', category: 'medicine', batchNumber: '', supplier: '', shelfLocation: '', quantity: '', expiryDate: '' })}
+                onClick={() => setForm(EMPTY_FORM)}
                 className="flex-1 py-2.5 rounded-md border border-gray-300 text-gray-700 font-medium hover:bg-gray-50"
               >
                 Clear
@@ -322,4 +326,4 @@ export const ImportBatches = () => {
       </section>
     </div>
   );
-};
+}

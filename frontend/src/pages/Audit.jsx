@@ -1,11 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { apiRequest } from '../api/index';
+import { apiRequest, apiDownload } from '../api/index';
 
-export const Audit = () => {
+export function Audit() {
   const { user } = useAuth();
   const [summary, setSummary] = useState(null);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [exporting, setExporting] = useState(false);
 
@@ -13,37 +12,25 @@ export const Audit = () => {
     fetchSummary();
   }, []);
 
-  const fetchSummary = async () => {
+  async function fetchSummary() {
     try {
       const data = await apiRequest('/api/batches/audit/summary');
       setSummary(data);
     } catch (err) {
       setError(err.message || 'Failed to load audit summary');
-    } finally {
-      setLoading(false);
     }
-  };
+  }
 
-  const handleExport = async () => {
+  async function handleExport() {
     setExporting(true);
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL || ''}/api/batches/audit/export`, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
-      });
-      if (!res.ok) throw new Error('Export failed');
-      const blob = await res.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'batch_audit.log.gz';
-      a.click();
-      window.URL.revokeObjectURL(url);
+      await apiDownload('/api/batches/audit/export', 'batch_audit.log.gz');
     } catch (err) {
       setError(err.message || 'Export failed');
     } finally {
       setExporting(false);
     }
-  };
+  }
 
   if (!['pharmacist', 'admin'].includes(user.role)) {
     return (
@@ -55,6 +42,12 @@ export const Audit = () => {
       </div>
     );
   }
+
+  const eventCards = [
+    { label: 'Quarantine events', value: summary?.counts.QUARANTINE_BATCH ?? 0, box: 'bg-amber-50 border-amber-200', title: 'text-amber-600', count: 'text-amber-800' },
+    { label: 'Blocked expired', value: summary?.counts.BLOCKED_EXPIRED ?? 0, box: 'bg-red-50 border-red-200', title: 'text-red-600', count: 'text-red-800' },
+    { label: 'Returns initiated', value: summary?.counts.RETURN_INITIATED ?? 0, box: 'bg-orange-50 border-orange-200', title: 'text-orange-600', count: 'text-orange-800' },
+  ];
 
   return (
     <div className="min-h-screen bg-gray-50 p-4 md:p-6">
@@ -74,7 +67,9 @@ export const Audit = () => {
         </div>
         <div className="bg-white p-5 rounded-xl shadow border border-gray-200">
           <p className="text-sm text-gray-500 uppercase font-semibold">Log Size</p>
-          <p className="text-2xl font-bold text-gray-900">{summary?.logSizeBytes ? (summary.logSizeBytes / 1024).toFixed(1) + ' KB' : '0 B'}</p>
+          <p className="text-2xl font-bold text-gray-900">
+            {summary?.logSizeBytes ? `${(summary.logSizeBytes / 1024).toFixed(1)} KB` : '0 B'}
+          </p>
         </div>
         <div className="bg-white p-5 rounded-xl shadow border border-gray-200">
           <p className="text-sm text-gray-500 uppercase font-semibold">Stream-counted</p>
@@ -85,24 +80,21 @@ export const Audit = () => {
       <div className="bg-white p-6 rounded-xl shadow border border-gray-200 mb-6">
         <h3 className="text-sm font-semibold text-gray-600 uppercase mb-4">Event counts (streamed)</h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="p-4 rounded-lg bg-amber-50 border border-amber-200">
-            <p className="text-xs text-amber-600 uppercase font-semibold mb-1">Quarantine events</p>
-            <p className="text-xl font-bold text-amber-800">{summary?.counts.QUARANTINE_BATCH ?? 0}</p>
-          </div>
-          <div className="p-4 rounded-lg bg-red-50 border border-red-200">
-            <p className="text-xs text-red-600 uppercase font-semibold mb-1">Blocked expired</p>
-            <p className="text-xl font-bold text-red-800">{summary?.counts.BLOCKED_EXPIRED ?? 0}</p>
-          </div>
-          <div className="p-4 rounded-lg bg-orange-50 border border-orange-200">
-            <p className="text-xs text-orange-600 uppercase font-semibold mb-1">Returns initiated</p>
-            <p className="text-xl font-bold text-orange-800">{summary?.counts.RETURN_INITIATED ?? 0}</p>
-          </div>
+          {eventCards.map((card) => (
+            <div key={card.label} className={`p-4 rounded-lg border ${card.box}`}>
+              <p className={`text-xs uppercase font-semibold mb-1 ${card.title}`}>{card.label}</p>
+              <p className={`text-xl font-bold ${card.count}`}>{card.value}</p>
+            </div>
+          ))}
         </div>
       </div>
 
       <div className="bg-white p-6 rounded-xl shadow border border-gray-200">
         <h3 className="text-sm font-semibold text-gray-600 uppercase mb-4">Export audit archive</h3>
-        <p className="text-sm text-gray-600 mb-4">Streams the append-only log through gzip and downloads it as a <code className="font-mono text-xs bg-gray-100 px-1.5 rounded">batch_audit.log.gz</code> archive.</p>
+        <p className="text-sm text-gray-600 mb-4">
+          Streams the append-only log through gzip and downloads it as a{' '}
+          <code className="font-mono text-xs bg-gray-100 px-1.5 rounded">batch_audit.log.gz</code> archive.
+        </p>
         <button
           onClick={handleExport}
           disabled={exporting}
@@ -113,4 +105,4 @@ export const Audit = () => {
       </div>
     </div>
   );
-};
+}

@@ -1,14 +1,21 @@
 export const API_BASE = import.meta.env.VITE_API_URL || '';
 
-export const apiRequest = async (endpoint, options = {}) => {
+function authHeaders(extra = {}, isFormData = false) {
   const token = localStorage.getItem('token');
-  const headers = {
-    'Content-Type': 'application/json',
-    ...(options.headers || {}),
+  return {
+    ...(!isFormData && { 'Content-Type': 'application/json' }),
+    ...(token && { Authorization: `Bearer ${token}` }),
+    ...extra,
   };
-  if (token) headers.Authorization = `Bearer ${token}`;
+}
 
-  const res = await fetch(`${API_BASE}${endpoint}`, { ...options, headers });
+export async function apiRequest(endpoint, options = {}) {
+  const isFormData = options.body instanceof FormData;
+  const res = await fetch(`${API_BASE}${endpoint}`, {
+    ...options,
+    headers: authHeaders(options.headers, isFormData),
+  });
+
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(data.message || 'Request failed');
@@ -17,4 +24,19 @@ export const apiRequest = async (endpoint, options = {}) => {
     throw err;
   }
   return data;
-};
+}
+
+export async function apiDownload(endpoint, filename) {
+  const res = await fetch(`${API_BASE}${endpoint}`, {
+    headers: authHeaders({}, true),
+  });
+  if (!res.ok) throw new Error('Download failed');
+
+  const blob = await res.blob();
+  const url = window.URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  window.URL.revokeObjectURL(url);
+}
