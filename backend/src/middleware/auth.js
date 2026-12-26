@@ -1,29 +1,35 @@
-import jwt from 'jsonwebtoken';
+const jwt = require('jsonwebtoken');
 
-/**
- * Verifies the Bearer JWT and attaches decoded payload to req.user.
- */
-export function authenticateToken(req, res, next) {
-  const token = req.headers.authorization?.split(' ')[1];
+const authenticateToken = (req, res, next) => {
+  const authHeader = req.header('Authorization');
+  const token = authHeader?.split(' ')[1];
+
   if (!token) {
-    return res.status(401).json({ message: 'Access token required' });
+    return res.status(401).json({ message: 'Access Denied: No Token Provided' });
   }
 
-  jwt.verify(token, process.env.JWT_SECRET, (err, user) => {
-    if (err) return res.status(403).json({ message: 'Invalid or expired token' });
-    req.user = user;
+  jwt.verify(token, process.env.JWT_SECRET, (err, payload) => {
+    if (err) {
+      const msg = err.name === 'TokenExpiredError' ? 'Token Expired' : 'Invalid Token';
+      return res.status(err.name === 'TokenExpiredError' ? 401 : 403).json({ message: msg });
+    }
+    req.user = payload;
     next();
   });
-}
+};
 
-/**
- * Restricts route access to users whose req.user.role is in `roles`.
- */
-export function authorizeRoles(...roles) {
-  return (req, res, next) => {
-    if (!req.user || !roles.includes(req.user.role)) {
-      return res.status(403).json({ message: 'Forbidden: insufficient role' });
-    }
-    next();
-  };
-}
+const authorizeRoles = (allowedRoles) => (req, res, next) => {
+  if (!req.user) {
+    return res
+      .status(401)
+      .json({ message: 'Unauthorized: No user information found' });
+  }
+  if (!allowedRoles.includes(req.user.role)) {
+    return res
+      .status(403)
+      .json({ message: 'Forbidden: You do not have the required role' });
+  }
+  next();
+};
+
+module.exports = { authenticateToken, authorizeRoles };

@@ -1,13 +1,9 @@
-import express from 'express';
-import { authenticateToken, authorizeRoles } from '../middleware/auth.js';
-import { getAllProducts, createProduct } from '../controllers/productController.js';
-
+const express = require('express');
 const router = express.Router();
+const { authenticateToken, authorizeRoles } = require('../middleware/auth');
+const { getAllProducts, createProduct } = require('../controllers/productController');
 
-// List products — all authenticated roles
 router.get('/', authenticateToken, getAllProducts);
+router.post('/add-product', authenticateToken, authorizeRoles(['seller']), createProduct);
 
-// Add product — seller only
-router.post('/add-product', authenticateToken, authorizeRoles('seller'), createProduct);
-
-export default router;
+module.exports = router;

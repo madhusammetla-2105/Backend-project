@@ -1,22 +1,15 @@
-import Product from '../models/Product.js';
+const Product = require('../models/Product');
 
-/**
- * GET /api/products — list all products belonging to the authenticated user.
- * Response shape: { count, products: [...] }
- */
-export async function getAllProducts(req, res, next) {
+const getAllProducts = async (req, res, next) => {
   try {
     const products = await Product.find({ addedBy: req.user.userId }).sort({ createdAt: -1 });
     res.json({ count: products.length, products });
   } catch (err) {
     next(err);
   }
-}
+};
 
-/**
- * POST /api/products/add-product — create a product (seller only).
- */
-export async function createProduct(req, res, next) {
+const createProduct = async (req, res, next) => {
   try {
     const { name, price, category } = req.body;
     if (!name || price == null || !category) {
@@ -34,4 +27,6 @@ export async function createProduct(req, res, next) {
   } catch (err) {
     next(err);
   }
-}
+};
+
+module.exports = { getAllProducts, createProduct };

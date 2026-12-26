@@ -1,12 +1,26 @@
 import { createContext, useContext, useReducer, useEffect } from 'react';
 import { apiRequest } from '../api/index';
 
-const initialState = {
-  token: localStorage.getItem('token') || '',
-  user: JSON.parse(localStorage.getItem('user') || 'null'),
-  loading: false,
-  error: null,
-};
+function isTokenExpired(token) {
+  if (!token) return true;
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1]));
+    return typeof payload.exp === 'number' && Date.now() >= payload.exp * 1000;
+  } catch {
+    return true;
+  }
+}
+
+function getInitialAuthState() {
+  const token = localStorage.getItem('token') || '';
+  const user = JSON.parse(localStorage.getItem('user') || 'null');
+  if (!token || !user || isTokenExpired(token)) {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    return { token: '', user: null, loading: false, error: null };
+  }
+  return { token, user, loading: false, error: null };
+}
 
 function authReducer(state, action) {
   switch (action.type) {
@@ -29,10 +43,12 @@ function authReducer(state, action) {
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [state, dispatch] = useReducer(authReducer, initialState);
+  const [state, dispatch] = useReducer(authReducer, undefined, getInitialAuthState);
 
   useEffect(() => {
-    if (!state.token && state.user) dispatch({ type: 'LOGOUT' });
+    const onUnauthorized = () => dispatch({ type: 'LOGOUT' });
+    window.addEventListener('auth:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('auth:unauthorized', onUnauthorized);
   }, []);
 
   async function authenticate(endpoint, payload) {

@@ -1,20 +1,27 @@
-import express from 'express';
-import multer from 'multer';
-import { authenticateToken, authorizeRoles } from '../middleware/auth.js';
-import { previewImport, confirmImport } from '../controllers/importController.js';
-
+const express = require('express');
+const multer = require('multer');
 const router = express.Router();
+const { authenticateToken, authorizeRoles } = require('../middleware/auth');
+const { previewImport, confirmImport } = require('../controllers/importController');
 
-// Memory storage for uploaded Excel buffer (previewed then confirmed)
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB
+  limits: { fileSize: 10 * 1024 * 1024 },
 });
 
-// Preview an Excel file (no DB writes) — clerk, pharmacist, admin
-router.post('/preview', authenticateToken, authorizeRoles('clerk', 'pharmacist', 'admin'), upload.single('file'), previewImport);
+router.post(
+  '/preview',
+  authenticateToken,
+  authorizeRoles(['clerk', 'pharmacist', 'admin']),
+  upload.single('file'),
+  previewImport
+);
 
-// Confirm and create batches from validated rows — clerk, pharmacist, admin
-router.post('/confirm', authenticateToken, authorizeRoles('clerk', 'pharmacist', 'admin'), confirmImport);
+router.post(
+  '/confirm',
+  authenticateToken,
+  authorizeRoles(['clerk', 'pharmacist', 'admin']),
+  confirmImport
+);
 
-export default router;
+module.exports = router;

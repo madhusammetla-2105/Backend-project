@@ -1,10 +1,9 @@
-import express from 'express';
-import { authenticateToken, authorizeRoles } from '../middleware/auth.js';
-import { getAuditSummary, exportAudit } from '../controllers/auditController.js';
-
+const express = require('express');
 const router = express.Router();
+const { authenticateToken, authorizeRoles } = require('../middleware/auth');
+const { getAuditSummary, exportAudit } = require('../controllers/auditController');
 
-router.get('/summary', authenticateToken, authorizeRoles('pharmacist', 'admin'), getAuditSummary);
-router.get('/export', authenticateToken, authorizeRoles('pharmacist', 'admin'), exportAudit);
+router.get('/summary', authenticateToken, authorizeRoles(['pharmacist', 'admin']), getAuditSummary);
+router.get('/export', authenticateToken, authorizeRoles(['pharmacist', 'admin']), exportAudit);
 
-export default router;
+module.exports = router;

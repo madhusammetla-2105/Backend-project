@@ -1,6 +1,6 @@
-import XLSX from 'xlsx';
-import BatchItem from '../models/BatchItem.js';
-import { auditLogger } from '../utils/auditLogger.js';
+const XLSX = require('xlsx');
+const BatchItem = require('../models/BatchItem');
+const { auditLogger } = require('../utils/auditLogger');
 
 const HEADER_MAP = {
   'product': 'itemName',
@@ -18,14 +18,11 @@ const HEADER_MAP = {
   'number of packs': 'quantity',
   'quantity': 'quantity',
   'packs': 'quantity',
-  'category': 'category',
-  'item category': 'category',
-  'itemcategory': 'category',
 };
 
 const REQUIRED_FIELDS = ['itemName', 'batchNumber', 'expiryDate', 'quantity'];
 
-function detectHeaderRow(sheet) {
+const detectHeaderRow = (sheet) => {
   const range = XLSX.utils.decode_range(sheet['!ref']);
   const maxRow = Math.min(range.e.r, range.s.r + 9);
   for (let r = range.s.r; r <= maxRow; r++) {
@@ -37,20 +34,17 @@ function detectHeaderRow(sheet) {
     if (hits >= 2) return r;
   }
   return null;
-}
+};
 
-function parseExpiryMMYY(value) {
+const parseExpiryMMYY = (value) => {
   const match = String(value).trim().match(/^(\d{1,2})\/?(\d{2})$/);
   if (!match) return null;
   const month = Number(match[1]) - 1;
   const year = 2000 + Number(match[2]);
   return month >= 0 && month <= 11 ? new Date(year, month, 1) : null;
-}
+};
 
-/**
- * POST /api/import/preview — parse and validate an Excel upload without writing to DB.
- */
-export async function previewImport(req, res, next) {
+const previewImport = async (req, res, next) => {
   try {
     if (!req.file) {
       return res.status(400).json({ message: 'No file uploaded. Please upload an Excel file (.xlsx or .xls).' });
@@ -118,12 +112,9 @@ export async function previewImport(req, res, next) {
   } catch (err) {
     next(err);
   }
-}
+};
 
-/**
- * POST /api/import/confirm — persist validated rows as BatchItem documents.
- */
-export async function confirmImport(req, res, next) {
+const confirmImport = async (req, res, next) => {
   try {
     const { rows } = req.body;
     if (!Array.isArray(rows) || rows.length === 0) {
@@ -144,23 +135,15 @@ export async function confirmImport(req, res, next) {
           status: 'active',
           addedBy: req.user.userId,
         });
-        created.push(batch);
-      } catch (err) {
-        errors.push({ row, error: err.message });
-      }
-    }
-
-    // Log audit events for successfully created batches (non-fatal if logging fails)
-    for (const batch of created) {
-      try {
         auditLogger({
           action: 'IMPORT_BATCH',
           actor: req.user.userId,
           batchId: batch._id,
           details: { itemName: batch.itemName, batchNumber: batch.batchNumber, quantity: batch.quantity, expiryDate: batch.expiryDate },
         });
-      } catch {
-        // Audit logging failure must not fail the import
+        created.push(batch);
+      } catch (err) {
+        errors.push({ row, error: err.message });
       }
     }
 
@@ -173,4 +156,6 @@ export async function confirmImport(req, res, next) {
   } catch (err) {
     next(err);
   }
-}
+};
+
+module.exports = { previewImport, confirmImport };

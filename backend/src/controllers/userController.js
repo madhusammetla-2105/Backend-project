@@ -1,23 +1,17 @@
-import User from '../models/User.js';
+const User = require('../models/User');
 
 const ALLOWED_ROLES = ['clerk', 'pharmacist', 'admin'];
 
-/**
- * GET /api/users — list all users without passwords (admin only).
- */
-export async function getUsers(req, res, next) {
+const getUsers = async (req, res, next) => {
   try {
     const users = await User.find().select('-password').sort({ createdAt: -1 });
     res.json({ users });
   } catch (err) {
     next(err);
   }
-}
+};
 
-/**
- * GET /api/users/:id — fetch a single user without password (admin only).
- */
-export async function getUserById(req, res, next) {
+const getUserById = async (req, res, next) => {
   try {
     const user = await User.findById(req.params.id).select('-password');
     if (!user) return res.status(404).json({ message: 'User not found' });
@@ -25,12 +19,9 @@ export async function getUserById(req, res, next) {
   } catch (err) {
     next(err);
   }
-}
+};
 
-/**
- * PUT /api/users/:id — update a user's name, email, or role (admin only).
- */
-export async function updateUser(req, res, next) {
+const updateUser = async (req, res, next) => {
   try {
     const { name, email, role } = req.body;
     const update = {};
@@ -44,12 +35,9 @@ export async function updateUser(req, res, next) {
   } catch (err) {
     next(err);
   }
-}
+};
 
-/**
- * DELETE /api/users/:id — remove a user (admin only).
- */
-export async function deleteUser(req, res, next) {
+const deleteUser = async (req, res, next) => {
   try {
     const user = await User.findByIdAndDelete(req.params.id);
     if (!user) return res.status(404).json({ message: 'User not found' });
@@ -57,4 +45,6 @@ export async function deleteUser(req, res, next) {
   } catch (err) {
     next(err);
   }
-}
+};
+
+module.exports = { getUsers, getUserById, updateUser, deleteUser };

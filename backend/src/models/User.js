@@ -1,4 +1,4 @@
-import mongoose from 'mongoose';
+const mongoose = require('mongoose');
 
 const userSchema = new mongoose.Schema(
   {
@@ -18,15 +18,15 @@ const userSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Password is required'],
       minlength: 6,
-      select: false, // never return password in queries by default
+      select: false,
     },
     role: {
       type: String,
-      enum: ['clerk', 'pharmacist', 'admin', 'seller'],
+      enum: ['clerk', 'pharmacist', 'admin'],
       default: 'clerk',
     },
   },
   { timestamps: true }
 );
 
-export default mongoose.model('User', userSchema);
+module.exports = mongoose.model('User', userSchema);

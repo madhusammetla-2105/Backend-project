@@ -1,13 +1,10 @@
-import mongoose from 'mongoose';
-import BatchItem from '../models/BatchItem.js';
-import { auditLogger } from '../utils/auditLogger.js';
+const mongoose = require('mongoose');
+const BatchItem = require('../models/BatchItem');
+const { auditLogger } = require('../utils/auditLogger');
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
-/**
- * GET /api/batches — search, filter, sort (FEFO by default), and paginate batches.
- */
-export async function getBatches(req, res, next) {
+const getBatches = async (req, res, next) => {
   try {
     const {
       search,
@@ -20,7 +17,7 @@ export async function getBatches(req, res, next) {
       limit = 20,
     } = req.query;
 
-    const filter = { addedBy: req.user.userId };
+    const filter = {};
     if (search) {
       filter.$or = [
         { itemName: { $regex: search, $options: 'i' } },
@@ -37,9 +34,6 @@ export async function getBatches(req, res, next) {
       };
     }
 
-    const ALLOWED_SORT_FIELDS = ['expiryDate', 'itemName', 'batchNumber', 'status', 'createdAt', 'updatedAt'];
-    const safeSortBy = ALLOWED_SORT_FIELDS.includes(sortBy) ? sortBy : 'expiryDate';
-
     const pageNum = Number(page);
     const limitNum = Number(limit);
     const sortOrder = order === 'desc' ? -1 : 1;
@@ -47,7 +41,7 @@ export async function getBatches(req, res, next) {
     const [items, total] = await Promise.all([
       BatchItem.find(filter)
         .populate('addedBy', 'name email role')
-        .sort({ [safeSortBy]: sortOrder })
+        .sort({ [sortBy]: sortOrder })
         .skip((pageNum - 1) * limitNum)
         .limit(limitNum),
       BatchItem.countDocuments(filter),
@@ -57,12 +51,9 @@ export async function getBatches(req, res, next) {
   } catch (err) {
     next(err);
   }
-}
+};
 
-/**
- * POST /api/batches — create a batch and warn if earlier-expiring stock exists.
- */
-export async function createBatch(req, res, next) {
+const createBatch = async (req, res, next) => {
   try {
     const { itemName, category, batchNumber, supplier, shelfLocation, quantity, expiryDate } = req.body;
     if (!itemName || !category || !batchNumber || !expiryDate || quantity == null) {
@@ -71,7 +62,6 @@ export async function createBatch(req, res, next) {
 
     const existingEarlier = await BatchItem.findOne({
       itemName,
-      addedBy: req.user.userId,
       status: 'active',
       expiryDate: { $lt: new Date(expiryDate) },
     });
@@ -106,12 +96,9 @@ export async function createBatch(req, res, next) {
   } catch (err) {
     next(err);
   }
-}
+};
 
-/**
- * PUT /api/batches/:id/dispense — deduct quantity from an active, unexpired batch.
- */
-export async function dispenseBatch(req, res, next) {
+const dispenseBatch = async (req, res, next) => {
   try {
     const { id } = req.params;
     const qty = Number(req.body.quantity);
@@ -119,10 +106,7 @@ export async function dispenseBatch(req, res, next) {
       return res.status(400).json({ message: 'A positive quantity is required' });
     }
 
-    // Accept either a MongoDB _id or a human-readable batchNumber.
-    const query = mongoose.Types.ObjectId.isValid(id)
-      ? { _id: id, addedBy: req.user.userId }
-      : { batchNumber: id, addedBy: req.user.userId };
+    const query = mongoose.Types.ObjectId.isValid(id) ? { _id: id } : { batchNumber: id };
     const batch = await BatchItem.findOne(query);
     if (!batch) {
       return res.status(404).json({ message: 'Batch not found' });
@@ -164,11 +148,11 @@ export async function dispenseBatch(req, res, next) {
   } catch (err) {
     next(err);
   }
-}
+};
 
-async function updateBatchStatus(req, res, next, status, action, message) {
+const updateBatchStatus = async (req, res, next, status, action, message) => {
   try {
-    const batch = await BatchItem.findOne({ _id: req.params.id, addedBy: req.user.userId });
+    const batch = await BatchItem.findById(req.params.id);
     if (!batch) {
       return res.status(404).json({ message: 'Batch not found' });
     }
@@ -187,22 +171,17 @@ async function updateBatchStatus(req, res, next, status, action, message) {
   } catch (err) {
     next(err);
   }
-}
+};
 
-export function quarantineBatch(req, res, next) {
-  return updateBatchStatus(req, res, next, 'quarantined', 'QUARANTINE_BATCH', 'Batch quarantined');
-}
+const quarantineBatch = (req, res, next) =>
+  updateBatchStatus(req, res, next, 'quarantined', 'QUARANTINE_BATCH', 'Batch quarantined');
 
-export function returnBatch(req, res, next) {
-  return updateBatchStatus(req, res, next, 'returned_to_distributor', 'RETURN_INITIATED', 'Batch returned to distributor');
-}
+const returnBatch = (req, res, next) =>
+  updateBatchStatus(req, res, next, 'returned_to_distributor', 'RETURN_INITIATED', 'Batch returned to distributor');
 
-/**
- * DELETE /api/batches/:id — remove a mistaken batch record (admin only).
- */
-export async function deleteBatch(req, res, next) {
+const deleteBatch = async (req, res, next) => {
   try {
-    const batch = await BatchItem.findOneAndDelete({ _id: req.params.id, addedBy: req.user.userId });
+    const batch = await BatchItem.findByIdAndDelete(req.params.id);
     if (!batch) {
       return res.status(404).json({ message: 'Batch not found' });
     }
@@ -218,4 +197,13 @@ export async function deleteBatch(req, res, next) {
   } catch (err) {
     next(err);
   }
-}
+};
+
+module.exports = {
+  getBatches,
+  createBatch,
+  dispenseBatch,
+  quarantineBatch,
+  returnBatch,
+  deleteBatch,
+};

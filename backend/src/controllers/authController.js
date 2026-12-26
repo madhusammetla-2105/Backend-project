@@ -1,30 +1,22 @@
-import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
-import User from '../models/User.js';
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const User = require('../models/User');
 
-const SALT_ROUNDS = Number(process.env.BCRYPT_SALT_ROUNDS || process.env.SALT_ROUNDS || 10);
-const JWT_SECRET = process.env.JWT_SECRET;
-const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
 const ALLOWED_ROLES = ['clerk', 'pharmacist', 'admin'];
 
-if (!JWT_SECRET) {
-  throw new Error('JWT_SECRET is not defined in environment variables');
-}
-
-function buildAuthPayload(user) {
-  const token = jwt.sign({ userId: user._id, role: user.role }, JWT_SECRET, {
-    expiresIn: JWT_EXPIRES_IN,
-  });
+const buildAuthPayload = (user) => {
+  const token = jwt.sign(
+    { userId: user._id, id: user._id, role: user.role },
+    process.env.JWT_SECRET,
+    { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
+  );
   return {
     user: { id: user._id, name: user.name, email: user.email, role: user.role },
     token,
   };
-}
+};
 
-/**
- * POST /api/auth/register — create a new user (defaults to clerk role).
- */
-export async function register(req, res, next) {
+const registerUser = async (req, res) => {
   try {
     const { name, email, password, role } = req.body;
     if (!name || !email || !password) {
@@ -32,28 +24,28 @@ export async function register(req, res, next) {
     }
 
     const normalizedEmail = email.toLowerCase();
-    if (await User.findOne({ email: normalizedEmail })) {
+    const existing = await User.findOne({ email: normalizedEmail });
+    if (existing) {
       return res.status(409).json({ message: 'Email already registered' });
     }
 
-    const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
-    const user = await User.create({
+    const saltRounds = Number(process.env.BCRYPT_SALT_ROUNDS || 10);
+    const hashedPassword = await bcrypt.hash(password, saltRounds);
+    const user = new User({
       name,
       email: normalizedEmail,
-      password: passwordHash,
+      password: hashedPassword,
       role: ALLOWED_ROLES.includes(role) ? role : 'clerk',
     });
 
-    res.status(201).json({ message: 'User registered', ...buildAuthPayload(user) });
-  } catch (err) {
-    next(err);
+    const savedUser = await user.save();
+    res.status(201).json({ message: 'User registered', ...buildAuthPayload(savedUser) });
+  } catch (error) {
+    res.status(500).json({ message: 'Error registering user' });
   }
-}
+};
 
-/**
- * POST /api/auth/login — verify credentials and return a signed JWT.
- */
-export async function login(req, res, next) {
+const loginUser = async (req, res) => {
   try {
     const { email, password } = req.body;
     if (!email || !password) {
@@ -61,13 +53,19 @@ export async function login(req, res, next) {
     }
 
     const user = await User.findOne({ email: email.toLowerCase() }).select('+password');
-    const isMatch = user && (await bcrypt.compare(password, user.password));
-    if (!isMatch) {
+    if (!user) {
+      return res.status(401).json({ message: 'Invalid credentials' });
+    }
+
+    const isPasswordValid = await bcrypt.compare(password, user.password);
+    if (!isPasswordValid) {
       return res.status(401).json({ message: 'Invalid credentials' });
     }
 
     res.json({ message: 'Login successful', ...buildAuthPayload(user) });
-  } catch (err) {
-    next(err);
+  } catch (error) {
+    res.status(500).json({ message: 'Error logging in' });
   }
-}
+};
+
+module.exports = { registerUser, loginUser };

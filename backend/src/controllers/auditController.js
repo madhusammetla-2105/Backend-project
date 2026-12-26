@@ -1,12 +1,12 @@
-import fs from 'fs';
-import path from 'path';
-import { pipeline } from 'stream/promises';
-import { createGzip } from 'zlib';
+const fs = require('fs');
+const path = require('path');
+const { pipeline } = require('stream/promises');
+const { createGzip } = require('zlib');
 
 const LOG_FILE = path.resolve(process.cwd(), 'logs', 'batch_audit.log');
 const TRACKED_ACTIONS = ['QUARANTINE_BATCH', 'BLOCKED_EXPIRED', 'RETURN_INITIATED'];
 
-function countAuditLine(line, counts) {
+const countAuditLine = (line, counts) => {
   if (!line.trim()) return 0;
   try {
     const { action } = JSON.parse(line);
@@ -15,12 +15,9 @@ function countAuditLine(line, counts) {
     // Ignore malformed log lines
   }
   return 1;
-}
+};
 
-/**
- * GET /api/batches/audit/summary — stream-count audit events without loading the whole file.
- */
-export async function getAuditSummary(req, res, next) {
+const getAuditSummary = async (req, res, next) => {
   try {
     const counts = Object.fromEntries(TRACKED_ACTIONS.map((a) => [a, 0]));
     if (!fs.existsSync(LOG_FILE)) {
@@ -45,12 +42,9 @@ export async function getAuditSummary(req, res, next) {
   } catch (err) {
     next(err);
   }
-}
+};
 
-/**
- * GET /api/batches/audit/export — stream the audit log through gzip as a .gz download.
- */
-export async function exportAudit(req, res, next) {
+const exportAudit = async (req, res, next) => {
   try {
     if (!fs.existsSync(LOG_FILE)) {
       return res.status(404).json({ message: 'Audit log not found' });
@@ -62,4 +56,6 @@ export async function exportAudit(req, res, next) {
   } catch (err) {
     next(err);
   }
-}
+};
+
+module.exports = { getAuditSummary, exportAudit };

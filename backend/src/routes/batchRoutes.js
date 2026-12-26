@@ -1,32 +1,20 @@
-import express from 'express';
-import { authenticateToken, authorizeRoles } from '../middleware/auth.js';
-import {
+const express = require('express');
+const router = express.Router();
+const { authenticateToken, authorizeRoles } = require('../middleware/auth');
+const {
   getBatches,
   createBatch,
   dispenseBatch,
   quarantineBatch,
   returnBatch,
   deleteBatch,
-} from '../controllers/batchController.js';
+} = require('../controllers/batchController');
 
-const router = express.Router();
+router.get('/', authenticateToken, authorizeRoles(['clerk', 'pharmacist', 'admin']), getBatches);
+router.post('/', authenticateToken, authorizeRoles(['clerk', 'pharmacist', 'admin']), createBatch);
+router.put('/:id/dispense', authenticateToken, authorizeRoles(['pharmacist']), dispenseBatch);
+router.put('/:id/quarantine', authenticateToken, authorizeRoles(['pharmacist']), quarantineBatch);
+router.put('/:id/return', authenticateToken, authorizeRoles(['pharmacist']), returnBatch);
+router.delete('/:id', authenticateToken, authorizeRoles(['admin']), deleteBatch);
 
-// List batches — all authenticated roles
-router.get('/', authenticateToken, authorizeRoles('clerk', 'pharmacist', 'admin'), getBatches);
-
-// Create batch — clerk, pharmacist and admin
-router.post('/', authenticateToken, authorizeRoles('clerk', 'pharmacist', 'admin'), createBatch);
-
-// Dispense (FEFO) — pharmacist only
-router.put('/:id/dispense', authenticateToken, authorizeRoles('pharmacist'), dispenseBatch);
-
-// Quarantine — pharmacist only
-router.put('/:id/quarantine', authenticateToken, authorizeRoles('pharmacist'), quarantineBatch);
-
-// Return to distributor — pharmacist only
-router.put('/:id/return', authenticateToken, authorizeRoles('pharmacist'), returnBatch);
-
-// Delete mistaken record — admin only
-router.delete('/:id', authenticateToken, authorizeRoles('admin'), deleteBatch);
-
-export default router;
+module.exports = router;

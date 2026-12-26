@@ -1,4 +1,4 @@
-import mongoose from 'mongoose';
+const mongoose = require('mongoose');
 
 const batchItemSchema = new mongoose.Schema(
   {
@@ -53,8 +53,7 @@ const batchItemSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Compound index for common query patterns
 batchItemSchema.index({ itemName: 1, expiryDate: 1 });
 batchItemSchema.index({ status: 1, expiryDate: 1 });
 
-export default mongoose.model('BatchItem', batchItemSchema);
+module.exports = mongoose.model('BatchItem', batchItemSchema);
