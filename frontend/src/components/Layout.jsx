@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
+import { useAuth } from '../context/AuthContext';
 
 /**
  * Authenticated shell: collapsible left sidebar + main content area.
+ * Keys Outlet by user.id so switching accounts resets all page state.
  */
 export function Layout() {
+  const { user } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
 
   return (
@@ -16,7 +19,7 @@ export function Layout() {
         style={{ paddingLeft: `${collapsed ? 64 : 260}px` }}
       >
         <div className="p-4 md:p-6">
-          <Outlet />
+          <Outlet key={user?.id || 'anon'} />
         </div>
       </main>
     </div>

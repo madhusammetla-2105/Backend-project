@@ -48,11 +48,13 @@ const batchItemSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
       required: true,
+      index: true,
     },
   },
   { timestamps: true }
 );
 
+batchItemSchema.index({ addedBy: 1, expiryDate: 1 });
 batchItemSchema.index({ itemName: 1, expiryDate: 1 });
 batchItemSchema.index({ status: 1, expiryDate: 1 });
 

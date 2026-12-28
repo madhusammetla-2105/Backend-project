@@ -3,6 +3,7 @@ const BatchItem = require('../models/BatchItem');
 const { auditLogger } = require('../utils/auditLogger');
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const getUserId = (req) => req.user.userId || req.user.id;
 
 const getBatches = async (req, res, next) => {
   try {
@@ -17,7 +18,7 @@ const getBatches = async (req, res, next) => {
       limit = 20,
     } = req.query;
 
-    const filter = {};
+    const filter = { addedBy: getUserId(req) };
     if (search) {
       filter.$or = [
         { itemName: { $regex: search, $options: 'i' } },
@@ -55,12 +56,14 @@ const getBatches = async (req, res, next) => {
 
 const createBatch = async (req, res, next) => {
   try {
+    const userId = getUserId(req);
     const { itemName, category, batchNumber, supplier, shelfLocation, quantity, expiryDate } = req.body;
     if (!itemName || !category || !batchNumber || !expiryDate || quantity == null) {
       return res.status(400).json({ message: 'itemName, category, batchNumber, quantity and expiryDate are required' });
     }
 
     const existingEarlier = await BatchItem.findOne({
+      addedBy: userId,
       itemName,
       status: 'active',
       expiryDate: { $lt: new Date(expiryDate) },
@@ -75,12 +78,12 @@ const createBatch = async (req, res, next) => {
       quantity: Number(quantity),
       expiryDate,
       status: 'active',
-      addedBy: req.user.userId,
+      addedBy: userId,
     });
 
     auditLogger({
       action: 'RECEIVE_BATCH',
-      actor: req.user.userId,
+      actor: userId,
       batchId: batch._id,
       details: { itemName, batchNumber, quantity: Number(quantity), expiryDate },
     });
@@ -100,14 +103,15 @@ const createBatch = async (req, res, next) => {
 
 const dispenseBatch = async (req, res, next) => {
   try {
+    const userId = getUserId(req);
     const { id } = req.params;
     const qty = Number(req.body.quantity);
     if (!qty || qty <= 0) {
       return res.status(400).json({ message: 'A positive quantity is required' });
     }
 
-    const query = mongoose.Types.ObjectId.isValid(id) ? { _id: id } : { batchNumber: id };
-    const batch = await BatchItem.findOne(query);
+    const lookup = mongoose.Types.ObjectId.isValid(id) ? { _id: id } : { batchNumber: id };
+    const batch = await BatchItem.findOne({ ...lookup, addedBy: userId });
     if (!batch) {
       return res.status(404).json({ message: 'Batch not found' });
     }
@@ -119,7 +123,7 @@ const dispenseBatch = async (req, res, next) => {
     if (new Date(batch.expiryDate) <= new Date()) {
       auditLogger({
         action: 'BLOCKED_EXPIRED',
-        actor: req.user.userId,
+        actor: userId,
         batchId: batch._id,
         details: { itemName: batch.itemName, expiryDate: batch.expiryDate },
       });
@@ -139,7 +143,7 @@ const dispenseBatch = async (req, res, next) => {
 
     auditLogger({
       action: 'DISPENSE_BATCH',
-      actor: req.user.userId,
+      actor: userId,
       batchId: batch._id,
       details: { itemName: batch.itemName, quantityDispensed: qty, remaining: batch.quantity },
     });
@@ -152,7 +156,8 @@ const dispenseBatch = async (req, res, next) => {
 
 const updateBatchStatus = async (req, res, next, status, action, message) => {
   try {
-    const batch = await BatchItem.findById(req.params.id);
+    const userId = getUserId(req);
+    const batch = await BatchItem.findOne({ _id: req.params.id, addedBy: userId });
     if (!batch) {
       return res.status(404).json({ message: 'Batch not found' });
     }
@@ -162,7 +167,7 @@ const updateBatchStatus = async (req, res, next, status, action, message) => {
 
     auditLogger({
       action,
-      actor: req.user.userId,
+      actor: userId,
       batchId: batch._id,
       details: { itemName: batch.itemName },
     });
@@ -181,14 +186,15 @@ const returnBatch = (req, res, next) =>
 
 const deleteBatch = async (req, res, next) => {
   try {
-    const batch = await BatchItem.findByIdAndDelete(req.params.id);
+    const userId = getUserId(req);
+    const batch = await BatchItem.findOneAndDelete({ _id: req.params.id, addedBy: userId });
     if (!batch) {
       return res.status(404).json({ message: 'Batch not found' });
     }
 
     auditLogger({
       action: 'DELETE_BATCH',
-      actor: req.user.userId,
+      actor: userId,
       batchId: req.params.id,
       details: { itemName: batch.itemName, batchNumber: batch.batchNumber },
     });
