@@ -33,7 +33,7 @@ npm run dev:backend
 npm run dev:frontend
 ```
 
-Open http://localhost:5173. The local Vite proxy sends API calls to backend port 5001. Choose **Register** and **Create a new pharmacy** as an administrator. Staff joining an existing pharmacy select their role and enter the pharmacy ID from the administrator’s Team page. The administrator verifies their identity and approves them in Team before they can sign in.
+Open https://pharmacy-batch-expiry-tracker.vercel.app/. The local Vite proxy sends API calls to backend port 5001. Choose **Register** and **Create a new pharmacy** as an administrator. Staff joining an existing pharmacy select their role and enter the pharmacy ID from the administrator’s Team page. The administrator verifies their identity and approves them in Team before they can sign in.
 
 ## Role permissions
 
