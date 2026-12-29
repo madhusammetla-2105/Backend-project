@@ -1,19 +1,18 @@
-const fs = require('fs');
-const path = require('path');
+const AuditEvent = require('../models/AuditEvent');
 
-const LOG_DIR = path.resolve(process.cwd(), 'logs');
-const LOG_FILE = path.join(LOG_DIR, 'batch_audit.log');
-
-const ensureLogDir = () => {
-  if (!fs.existsSync(LOG_DIR)) {
-    fs.mkdirSync(LOG_DIR, { recursive: true });
-  }
+/** The mutation and its audit event commit together, or neither commits. */
+const auditLogger = async (record, session) => {
+  if (!session?.inTransaction()) throw new Error('Inventory audit requires an active transaction');
+  await AuditEvent.create([record], { session });
 };
 
-const auditLogger = (record) => {
-  ensureLogDir();
-  const entry = { timestamp: new Date().toISOString(), ...record };
-  fs.appendFileSync(LOG_FILE, JSON.stringify(entry) + '\n');
-};
+const auditLine = (record) => JSON.stringify({
+  timestamp: record.timestamp,
+  action: record.action,
+  actor: record.actor,
+  batchId: record.batchId,
+  pharmacyId: record.pharmacyId,
+  details: record.details,
+}) + '\n';
 
-module.exports = { ensureLogDir, auditLogger };
+module.exports = { auditLogger, auditLine };

@@ -1,3 +1,5 @@
+> **Historical v1 design snapshot.** This document predates pharmacy-scoped access, transactional stock and audits, invitation-only registration, and the non-destructive v2 deployment. Do not use its legacy seed, passwords, or environment instructions. Current instructions: [README](README.md) and [Deployment](docs/DEPLOYMENT.md).
+
 # Architecture — Pharmacy & Lab Kit Batch Expiry Tracker (MERN)
 
 ## 1. Project Structure

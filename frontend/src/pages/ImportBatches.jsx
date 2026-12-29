@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { apiRequest } from '../api/index';
 
 const EMPTY_FORM = {
@@ -16,12 +16,13 @@ const EMPTY_FORM = {
  * Stock page: bulk Excel import (top) and manual batch receipt (bottom).
  */
 export function ImportBatches() {
-  const navigate = useNavigate();
 
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
   const [confirming, setConfirming] = useState(false);
-  const [done, setDone] = useState(false);
+  const [result, setResult] = useState(null);
+  const [previewing, setPreviewing] = useState(false);
+  const [confirmErrors, setConfirmErrors] = useState([]);
   const [importError, setImportError] = useState('');
 
   const [form, setForm] = useState(EMPTY_FORM);
@@ -35,11 +36,18 @@ export function ImportBatches() {
   async function handleFileChange(e) {
     setImportError('');
     setPreview(null);
-    setDone(false);
+    setResult(null);
+    setConfirmErrors([]);
 
     const selected = e.target.files[0];
     if (!selected) return;
 
+    if (selected.size > 2 * 1024 * 1024) {
+      setImportError('Excel files must be 2 MB or smaller.');
+      setFile(null);
+      e.target.value = '';
+      return;
+    }
     const lower = selected.name.toLowerCase();
     if (!lower.endsWith('.xlsx') && !lower.endsWith('.xls')) {
       setImportError('Only Excel files (.xlsx, .xls) are accepted. Please re-upload a valid Excel file.');
@@ -49,6 +57,7 @@ export function ImportBatches() {
     }
 
     setFile(selected);
+    setPreviewing(true);
     try {
       const formData = new FormData();
       formData.append('file', selected);
@@ -56,22 +65,29 @@ export function ImportBatches() {
       setPreview(data);
     } catch (err) {
       setImportError(err.message || 'Failed to preview file. Please re-upload a valid Excel file.');
+    } finally {
+      setPreviewing(false);
     }
   }
 
   async function handleConfirm() {
-    if (!preview?.validRows?.length) return;
+    if (confirming || result || !preview?.validRows?.length) return;
     setImportError('');
+    setConfirmErrors([]);
     setConfirming(true);
     try {
-      await apiRequest('/api/import/confirm', {
+      const data = await apiRequest('/api/import/confirm', {
         method: 'POST',
         body: JSON.stringify({ rows: preview.validRows }),
       });
-      setDone(true);
-      setTimeout(() => navigate('/dashboard', { replace: true }), 1500);
+      if (!Number.isInteger(data.imported) || data.imported < 0) {
+        throw new Error('The server did not confirm the imported count. Check the dashboard before retrying.');
+      }
+      setResult({ imported: data.imported, failed: data.failed ?? Math.max(0, preview.validRows.length - data.imported), warnings: Array.isArray(data.warnings) ? data.warnings : [] });
+      setConfirmErrors(Array.isArray(data.errors) ? data.errors : []);
     } catch (err) {
       setImportError(err.message || 'Import failed. Please try again.');
+      setConfirmErrors(Array.isArray(err.data?.errors) ? err.data.errors : []);
     } finally {
       setConfirming(false);
     }
@@ -81,6 +97,8 @@ export function ImportBatches() {
     setFile(null);
     setPreview(null);
     setImportError('');
+    setConfirmErrors([]);
+    setResult(null);
     const input = document.getElementById('import-file-input');
     if (input) input.value = '';
   }
@@ -90,6 +108,10 @@ export function ImportBatches() {
     setReceiveError('');
     setReceiveSuccess('');
     setWarning(null);
+    if (!Number.isSafeInteger(Number(form.quantity)) || Number(form.quantity) <= 0 || Number(form.quantity) > 1000000000) {
+      setReceiveError('Quantity must be a positive whole number up to 1,000,000,000.');
+      return;
+    }
     setReceiveLoading(true);
     try {
       const data = await apiRequest('/api/batches', {
@@ -108,10 +130,10 @@ export function ImportBatches() {
 
   return (
     <div className="min-h-screen bg-gray-50 p-4 md:p-6">
-      <nav className="flex items-center justify-between mb-6">
+      <nav className="flex flex-wrap gap-2 items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Stock Management</h1>
-          <p className="text-gray-600">Import batches from Excel or receive a single batch manually.</p>
+          <p className="text-gray-600">Import or receive stock into your shared pharmacy inventory.</p>
         </div>
         <Link to="/dashboard" className="text-sm text-indigo-600 hover:text-indigo-800 font-medium">← Back to Dashboard</Link>
       </nav>
@@ -122,21 +144,23 @@ export function ImportBatches() {
 
         {!preview && (
           <div className="max-w-xl bg-white p-5 rounded-xl shadow border border-gray-200">
-            <label className="block text-sm font-medium text-gray-700 mb-2">Choose Excel file</label>
+            <label htmlFor="import-file-input" className="block text-sm font-medium text-gray-700 mb-2">Choose Excel file</label>
             <input
               id="import-file-input"
               type="file"
               accept=".xlsx,.xls"
+              disabled={previewing}
               onChange={handleFileChange}
               className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
             />
-            <p className="mt-2 text-xs text-gray-500">Only .xlsx / .xls. File must include required product columns (Product, Batch, Expiry MM/YY, No of Packs).</p>
+            <p className="mt-2 text-xs text-gray-500">Only .xlsx / .xls (up to 2 MB and 250 data rows). Required columns: Product, Batch, Expiry (MM/YY), No of Packs. Quantity must be a positive whole number.</p>
+            {previewing && <p role="status" className="mt-2 text-xs text-gray-600">Checking file…</p>}
           </div>
         )}
 
-        {preview && !done && (
+        {preview && !result && (
           <div className="max-w-4xl bg-white p-5 rounded-xl shadow border border-gray-200 space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
               <div>
                 <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-wider">Preview</h3>
                 <p className="text-xs text-gray-500">
@@ -146,6 +170,7 @@ export function ImportBatches() {
               <div className="flex gap-2">
                 <button
                   onClick={resetUpload}
+                  disabled={confirming}
                   className="px-4 py-2 rounded-md border border-indigo-200 text-indigo-700 font-medium hover:bg-indigo-50"
                 >
                   Re-upload file
@@ -205,10 +230,25 @@ export function ImportBatches() {
           </div>
         )}
 
-        {done && (
-          <div className="max-w-xl bg-green-50 p-6 rounded-xl border border-green-200 text-center">
-            <p className="text-green-800 font-semibold text-lg">Import complete ✅</p>
-            <p className="text-green-600 mt-1 text-sm">Batches created. Redirecting to dashboard...</p>
+        {result && (
+          <div role="status" className={`max-w-2xl p-6 rounded-xl border ${result.imported > 0 && !result.failed ? 'bg-green-50 border-green-200' : 'bg-amber-50 border-amber-200'}`}>
+            <p className="font-semibold text-lg">{result.imported > 0 ? (result.failed ? 'Import partially complete' : 'Import complete') : 'No batches imported'}</p>
+            <p className="mt-1 text-sm text-gray-700">{result.imported} batch(es) created · {result.failed} failed · {preview?.invalid || 0} invalid row(s) skipped during preview.</p>
+            {result.warnings.length > 0 && <ul className="mt-3 text-sm text-amber-800 list-disc pl-5">
+              {result.warnings.map((warning, index) => <li key={index}>{typeof warning === 'string' ? warning : `${warning.batchNumber ? warning.batchNumber + ': ' : ''}${warning.message || warning.warning || 'Review expiry order for imported batch.'}`}</li>)}
+            </ul>}
+            <div className="mt-4 flex flex-wrap gap-3">
+              <Link to="/dashboard" className="px-4 py-2 bg-indigo-600 text-white rounded-md">View inventory</Link>
+              <button type="button" onClick={resetUpload} className="px-4 py-2 border border-gray-300 rounded-md">Import another file</button>
+            </div>
+          </div>
+        )}
+        {confirmErrors.length > 0 && (
+          <div className="mt-3 max-w-2xl rounded-md border border-red-100 bg-red-50 text-red-700 p-3 text-sm">
+            <p className="font-semibold mb-1">Import validation errors</p>
+            <ul className="list-disc pl-5">
+              {confirmErrors.map((row, index) => <li key={index}>Row {row.row ?? index + 1}: {Array.isArray(row.errors) ? row.errors.join(', ') : row.message || row.error || 'Invalid value'}</li>)}
+            </ul>
           </div>
         )}
       </section>
@@ -224,31 +264,34 @@ export function ImportBatches() {
         <div className="max-w-2xl bg-white p-6 rounded-xl shadow border border-gray-200">
           <form onSubmit={handleReceiveSubmit} className="space-y-4 grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="md:col-span-2">
-              <label className="block text-sm font-medium text-gray-700">Item name</label>
+              <label htmlFor="receive-itemName" className="block text-sm font-medium text-gray-700">Item name</label>
               <input
                 type="text"
                 required
                 className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:ring-indigo-500 focus:border-indigo-500"
+                id="receive-itemName" maxLength={200}
                 value={form.itemName}
                 onChange={updateField('itemName')}
                 placeholder="e.g. Paracetamol 500mg"
               />
             </div>
             <div className="md:col-span-2">
-              <label className="block text-sm font-medium text-gray-700">Batch number</label>
+              <label htmlFor="receive-batchNumber" className="block text-sm font-medium text-gray-700">Batch number</label>
               <input
                 type="text"
                 required
                 className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:ring-indigo-500 focus:border-indigo-500"
+                id="receive-batchNumber" maxLength={120}
                 value={form.batchNumber}
                 onChange={updateField('batchNumber')}
                 placeholder="e.g. PAR-2025-001"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700">Category</label>
+              <label htmlFor="receive-category" className="block text-sm font-medium text-gray-700">Category</label>
               <select
                 className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:ring-indigo-500 focus:border-indigo-500"
+                id="receive-category"
                 value={form.category}
                 onChange={updateField('category')}
               >
@@ -258,42 +301,47 @@ export function ImportBatches() {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700">Supplier</label>
+              <label htmlFor="receive-supplier" className="block text-sm font-medium text-gray-700">Supplier</label>
               <input
                 type="text"
                 className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:ring-indigo-500 focus:border-indigo-500"
+                id="receive-supplier" maxLength={200}
                 value={form.supplier}
                 onChange={updateField('supplier')}
                 placeholder="Supplier name"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700">Shelf location</label>
+              <label htmlFor="receive-shelfLocation" className="block text-sm font-medium text-gray-700">Shelf location</label>
               <input
                 type="text"
                 className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:ring-indigo-500 focus:border-indigo-500"
+                id="receive-shelfLocation" maxLength={120}
                 value={form.shelfLocation}
                 onChange={updateField('shelfLocation')}
                 placeholder="e.g. A-1-01"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700">Quantity</label>
+              <label htmlFor="receive-quantity" className="block text-sm font-medium text-gray-700">Quantity</label>
               <input
                 type="number"
-                min="0"
+                min="1" max="1000000000"
+                step="1"
                 required
                 className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:ring-indigo-500 focus:border-indigo-500"
+                id="receive-quantity"
                 value={form.quantity}
                 onChange={updateField('quantity')}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700">Expiry date</label>
+              <label htmlFor="receive-expiryDate" className="block text-sm font-medium text-gray-700">Expiry date</label>
               <input
                 type="date"
                 required
                 className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:ring-indigo-500 focus:border-indigo-500"
+                id="receive-expiryDate"
                 value={form.expiryDate}
                 onChange={updateField('expiryDate')}
               />
@@ -319,7 +367,7 @@ export function ImportBatches() {
           <div className="mt-6 pt-6 border-t border-gray-200">
             <h3 className="text-sm font-semibold text-gray-600 uppercase mb-3">FEFO reminder</h3>
             <p className="text-sm text-gray-600">
-              When receiving, the system warns if this batch expires earlier than existing active stock of the same item. As a pharmacist, dispense the earliest-expiry active batch first.
+              When receiving, the system warns if this batch expires earlier than existing active stock of the same item. Pharmacists must dispense the earliest eligible batch first. Critical stock (30 days or less until expiry) and expired stock cannot be dispensed.
             </p>
           </div>
         </div>

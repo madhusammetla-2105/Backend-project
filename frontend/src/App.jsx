@@ -8,6 +8,7 @@ import { Dashboard } from './pages/Dashboard';
 import { ImportBatches } from './pages/ImportBatches';
 import { Dispense } from './pages/Dispense';
 import { Audit } from './pages/Audit';
+import { Team } from './pages/Team';
 
 export default function App() {
   return (
@@ -16,6 +17,7 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
+          <Route path="/setup" element={<Navigate to="/register" replace />} />
           <Route element={<PrivateRoute />}>
             <Route element={<Layout />}>
               <Route path="/dashboard" element={<Dashboard />} />
@@ -25,9 +27,15 @@ export default function App() {
               </Route>
               <Route element={<PrivateRoute allowedRoles={['pharmacist']} />}>
                 <Route path="/dispense" element={<Dispense />} />
+              </Route>
+              <Route element={<PrivateRoute allowedRoles={['pharmacist', 'admin']} />}>
                 <Route path="/audit" element={<Audit />} />
               </Route>
+              <Route element={<PrivateRoute allowedRoles={['admin']} />}>
+                <Route path="/team" element={<Team />} />
+              </Route>
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
+              <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Route>
           </Route>
         </Routes>
