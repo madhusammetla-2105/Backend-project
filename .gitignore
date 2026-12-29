@@ -37,3 +37,11 @@ Thumbs.db
 backend/.env
 backend/logs/
 backend/referances/
+
+# Cloud deployment and QA secrets/artifacts
+.vercel/
+.env.production
+.env.preview
+.env.test
+playwright-report/
+test-results/

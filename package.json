@@ -1,0 +1,15 @@
+{
+  "name": "pharmacy-batch-expiry-tracker",
+  "version": "2.0.0",
+  "private": true,
+  "workspaces": ["backend", "frontend"],
+  "engines": { "node": ">=22.0.0 <25" },
+  "scripts": {
+    "build": "npm run build --workspace frontend",
+    "start": "npm start --workspace backend",
+    "dev:backend": "npm run dev --workspace backend",
+    "dev:frontend": "npm run dev --workspace frontend",
+    "test": "npm run test --workspace backend",
+    "audit:runtime": "npm audit --omit=dev"
+  }
+}

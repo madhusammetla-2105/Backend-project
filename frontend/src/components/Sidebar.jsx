@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
-  LayoutDashboard, Package, ShieldAlert, Upload, LogOut, ChevronLeft, ChevronRight,
+  LayoutDashboard, Package, ShieldAlert, Upload, LogOut, ChevronLeft, ChevronRight, Users,
 } from 'lucide-react';
 import '../styles/tokens.css';
 
@@ -11,9 +11,10 @@ const SECTIONS = [
   { path: '/import', label: 'Import Batch', icon: Upload, roles: ['clerk', 'pharmacist', 'admin'], group: 'Stock' },
   { path: '/dispense', label: 'Dispense (FEFO)', icon: Package, roles: ['pharmacist'], group: 'Actions' },
   { path: '/audit', label: 'Audit', icon: ShieldAlert, roles: ['pharmacist', 'admin'], group: 'Reports' },
+  { path: '/team', label: 'Team', icon: Users, roles: ['admin'], group: 'Administration' },
 ];
 
-const GROUP_ORDER = ['Overview', 'Stock', 'Actions', 'Reports'];
+const GROUP_ORDER = ['Overview', 'Stock', 'Actions', 'Reports', 'Administration'];
 
 export function Sidebar({ collapsed: propCollapsed, onToggle }) {
   const { user, logout } = useAuth();
@@ -27,11 +28,11 @@ export function Sidebar({ collapsed: propCollapsed, onToggle }) {
 
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (e.key === 'Escape' && !collapsed) setCollapsed(true);
+      if (e.key === 'Escape' && !collapsed) { setCollapsed(true); onToggle?.(true); }
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [collapsed]);
+  }, [collapsed, onToggle]);
 
   const sections = SECTIONS.filter((s) => s.roles.includes(user.role));
   const groups = GROUP_ORDER.filter((g) => sections.some((s) => s.group === g));
@@ -82,6 +83,7 @@ export function Sidebar({ collapsed: propCollapsed, onToggle }) {
           </button>
         </div>
 
+        {!collapsed && <p className="px-3 py-3 text-xs border-b border-gray-200 text-gray-600 truncate" title={user.pharmacyName}>{user.pharmacyName}</p>}
         <nav className="flex-1 overflow-y-auto" aria-label="Main navigation">
           <ul className="py-2 space-y-1" role="list">
             {groups.map((group) => (
@@ -97,6 +99,7 @@ export function Sidebar({ collapsed: propCollapsed, onToggle }) {
                   return (
                     <li key={section.path}>
                       <Link
+                        aria-label={section.label}
                         to={section.path}
                         onClick={() => { if (!collapsed) updateCollapsed(true, true); }}
                         className={`flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition ${

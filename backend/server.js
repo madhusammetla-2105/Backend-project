@@ -1,29 +1,19 @@
-const dotenv = require('dotenv');
-dotenv.config({ path: './.env' });
-
+require('dotenv').config();
+const mongoose = require('mongoose');
 const app = require('./src/app');
 const connectDB = require('./src/config/db');
 
-const PORT = process.env.PORT || 5000;
-
-const startServer = async () => {
+const PORT = process.env.PORT || 5001;
+async function startServer() {
   try {
     await connectDB();
-    app.listen(PORT, () => {
-      console.log(`Server running on http://localhost:${PORT}`);
-      console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
-    });
+    const server = app.listen(PORT, () => console.log(`Server ready on port ${PORT}`));
+    for (const signal of ['SIGINT', 'SIGTERM']) {
+      process.on(signal, () => server.close(async () => { await mongoose.disconnect(); process.exit(0); }));
+    }
   } catch (err) {
-    console.error('Failed to start server:', err.message);
+    console.error('Backend startup failed. Check configuration, database permissions, replica set and indexes.', { name: err.name });
     process.exit(1);
   }
-};
-
+}
 startServer();
-
-['SIGINT', 'SIGTERM'].forEach((signal) => {
-  process.on(signal, () => {
-    console.log(`${signal} received: shutting down gracefully`);
-    process.exit(0);
-  });
-});

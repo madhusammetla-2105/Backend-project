@@ -1,3 +1,5 @@
+> **Historical v1 design snapshot.** This document predates pharmacy-scoped access, transactional stock and audits, invitation-only registration, and the non-destructive v2 deployment. Do not use its legacy seed, passwords, or environment instructions. Current instructions: [README](../README.md) and [Deployment](DEPLOYMENT.md).
+
 # Complete Project & Codebase Guide: Pharmacy & Lab Kit Batch Expiry Tracker
 
 > **Who this guide is for:** Someone who understands general full-stack concepts (React frontend, Express/Node backend, REST APIs, database models, JWT authentication) and is seeing **this project for the first time**.
